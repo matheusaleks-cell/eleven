@@ -4,6 +4,18 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth-guard";
 
+// "5+1" / "18 tiros" -> 5 / 18 (capacidade do carregador). Antes Number("5+1") virava 0 sem aviso.
+function parseCapacity(v: unknown): number {
+  const m = String(v ?? "").match(/[0-9]+/);
+  return m ? parseInt(m[0], 10) : 0;
+}
+
+// "12,6" / "12.6 pol" / '4.5"' -> 12.6 / 12.6 / 4.5. Antes vírgula virava 0.
+function parseDecimalBR(v: unknown): number {
+  const m = String(v ?? "").match(/[0-9]+(?:[.,][0-9]+)?/);
+  return m ? parseFloat(m[0].replace(",", ".")) : 0;
+}
+
 export async function getProducts() {
   const session = await requireSession("ADMIN");
   if (!session) return [];
@@ -27,15 +39,23 @@ export async function getProducts() {
     });
     const reservedByProduct = new Map(reservedCounts.map(r => [r.productId, r._count._all]));
 
+    const serialCounts = await prisma.weaponMap.groupBy({ by: ["productId"], _count: { _all: true } });
+    const serialsByProduct = new Map(serialCounts.map(r => [r.productId, r._count._all]));
+
     return products.map(p => {
       const isWeapon = p.species !== "Acessório" && p.species !== "Carregador";
       const physicalStock = inStockByProduct.get(p.id) || 0;
-      const realStock = isWeapon || inStockByProduct.has(p.id) ? physicalStock : p.stockAvailable;
+      // Com séries cadastradas, o estoque é a contagem física (rastreio por série). Sem nenhuma
+      // série ainda (ex.: produto novo, comprado fora dos lotes), vale o número digitado no cadastro.
+      const hasSerials = serialsByProduct.has(p.id);
+      const realStock = hasSerials ? physicalStock : p.stockAvailable;
 
       return {
         ...p,
         stockAvailable: realStock,
         stockReserved: reservedByProduct.get(p.id) || 0,
+        hasSerials,
+        serialCount: serialsByProduct.get(p.id) || 0,
       };
     });
   } catch (error) {
@@ -67,14 +87,14 @@ export async function createProduct(data: any) {
         caliber: data.caliber || "N/A",
         species: data.species || "Espingarda",
         actionType: data.actionType || "Semiautomática",
-        capacity: Number(data.capacity) || 0,
-        barrelLength: Number(data.barrelLength) || 0,
+        capacity: parseCapacity(data.capacity),
+        barrelLength: parseDecimalBR(data.barrelLength),
         finish: data.finish || "Oxidado",
         originCountry: data.originCountry || "Turquia",
         ncm: data.ncm || "9303.20.00",
         priceB2C: Number(data.priceB2C) || 0,
         priceB2B: Number(data.priceB2B) || 0,
-        stockAvailable: Number(data.stockInitial) || 0,
+        stockAvailable: Math.max(0, parseCapacity(data.stockInitial ?? data.stockAvailable)),
         technicalDescription: data.technicalDescription || "",
         photos: data.photos || "",
         status: "ACTIVE"
@@ -97,7 +117,9 @@ export async function updateProduct(id: string, data: any) {
     const activeWeapons = await prisma.weaponMap.count({
       where: { productId: id, currentStatus: "ESTOQUE" }
     });
-    const finalStock = activeWeapons > 0 ? activeWeapons : (Number(data.stockAvailable) || 0);
+    const anySerial = await prisma.weaponMap.count({ where: { productId: id } });
+    // Produto com séries: estoque = séries em estoque. Sem séries: o número digitado.
+    const finalStock = anySerial > 0 ? activeWeapons : Math.max(0, parseCapacity(data.stockAvailable ?? data.stockInitial));
 
     const product = await prisma.product.update({
       where: { id },
@@ -108,8 +130,8 @@ export async function updateProduct(id: string, data: any) {
         caliber: data.caliber,
         species: data.species,
         actionType: data.actionType,
-        capacity: Number(data.capacity) || 0,
-        barrelLength: Number(data.barrelLength) || 0,
+        capacity: parseCapacity(data.capacity),
+        barrelLength: parseDecimalBR(data.barrelLength),
         finish: data.finish,
         originCountry: data.originCountry,
         ncm: data.ncm,

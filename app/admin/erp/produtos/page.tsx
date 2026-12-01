@@ -24,6 +24,8 @@ export default function ProductsPage() {
   const [filterBrand, setFilterBrand] = useState("Todas as Marcas");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  // Produto em edição já tem séries cadastradas? Então o estoque vem das séries (campo travado).
+  const [editingSerials, setEditingSerials] = useState(0);
   const [newProduct, setNewProduct] = useState({
     name: "",
     sku: "",
@@ -101,7 +103,7 @@ export default function ProductsPage() {
       if (res.success) {
         toast.success(editingId ? "Arma atualizada!" : "Arma cadastrada com sucesso!");
         setIsModalOpen(false);
-        setEditingId(null);
+        setEditingId(null); setEditingSerials(0);
         setNewProduct({
           name: "", sku: "", brand: "Canik", model: "", caliber: "9mm",
           species: "Pistola", actionType: "Semiautomática", capacity: "18",
@@ -155,6 +157,7 @@ export default function ProductsPage() {
       photos: Array.isArray(productPhotos) ? productPhotos : []
     });
     setEditingId(product.id);
+    setEditingSerials(product.hasSerials ? product.serialCount || 1 : 0);
     setIsModalOpen(true);
   };
 
@@ -359,7 +362,7 @@ export default function ProductsPage() {
         isOpen={isModalOpen}
         onClose={() => {
           setIsModalOpen(false);
-          setEditingId(null);
+          setEditingId(null); setEditingSerials(0);
         }}
         title={editingId ? "EDITAR ARMAMENTO DO CATÁLOGO" : "CADASTRAR NOVO PRODUTO NO CATÁLOGO"}
         className="max-w-2xl"
@@ -467,12 +470,18 @@ export default function ProductsPage() {
                   />
                </div>
               <div className="space-y-2">
-                 <label className="text-[10px] font-bold uppercase text-brand-text-muted">Estoque Inicial</label>
+                 <label className="text-[10px] font-bold uppercase text-brand-text-muted">{editingId ? "Estoque" : "Estoque Inicial"}</label>
                  <Input 
                    type="number"
+                   min={0}
                    value={newProduct.stockInitial}
                    onChange={(e) => setNewProduct({...newProduct, stockInitial: e.target.value})}
+                   disabled={editingSerials > 0}
+                   title={editingSerials > 0 ? "Calculado pelas armas com número de série em estoque" : undefined}
                  />
+                 {editingSerials > 0 && (
+                   <p className="text-[10px] text-brand-text-muted">Calculado pelas séries cadastradas em estoque (Mapa de Armas).</p>
+                 )}
               </div>
 
               <div className="md:col-span-3 h-px bg-brand-border/30 my-2" />
@@ -489,7 +498,7 @@ export default function ProductsPage() {
               <div className="space-y-2">
                  <label className="text-[10px] font-bold uppercase text-brand-text-muted">Capacidade</label>
                  <Input 
-                   placeholder="Ex: 18+1" 
+                   placeholder="Ex: 5 (de 5+1)" 
                    value={newProduct.capacity}
                    onChange={(e) => setNewProduct({...newProduct, capacity: e.target.value})}
                  />
@@ -497,7 +506,7 @@ export default function ProductsPage() {
               <div className="space-y-2">
                  <label className="text-[10px] font-bold uppercase text-brand-text-muted">Cano (Pol.)</label>
                  <Input 
-                   placeholder="Ex: 4.5" 
+                   placeholder="Ex: 12,6" 
                    value={newProduct.barrelLength}
                    onChange={(e) => setNewProduct({...newProduct, barrelLength: e.target.value})}
                  />

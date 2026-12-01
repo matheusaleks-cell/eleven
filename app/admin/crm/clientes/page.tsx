@@ -699,21 +699,23 @@ export default function ClientesPage() {
                          placeholder="00000-000" 
                          value={newCliente.cep}
                          onChange={async (e) => {
-                           const val = e.target.value.replace(/\D/g, '');
-                           const formattedCep = val.replace(/^(\d{5})(\d)/, '$1-$2').slice(0, 9);
-                           setNewCliente({...newCliente, cep: formattedCep});
+                           const val = e.target.value.replace(/\D/g, '').slice(0, 8);
+                           const formattedCep = val.replace(/^(\d{5})(\d)/, '$1-$2');
+                           setNewCliente((prev: any) => ({ ...prev, cep: formattedCep }));
                            if (val.length === 8) {
                              try {
                                const res = await fetch(`https://viacep.com.br/ws/${val}/json/`, { signal: AbortSignal.timeout(8000) });
                                const data = await res.json();
                                if (!data.erro) {
-                                 setNewCliente({
-                                   ...newCliente,
-                                   address: data.logradouro,
-                                   neighborhood: data.bairro,
-                                   city: data.localidade,
-                                   state: data.uf
-                                 });
+                                 // Atualização funcional: antes usava a cópia do formulário de ANTES do
+                                 // último dígito e, ao preencher o endereço, apagava o 8º dígito do CEP.
+                                 setNewCliente((prev: any) => ({
+                                   ...prev,
+                                   address: data.logradouro || prev.address,
+                                   neighborhood: data.bairro || prev.neighborhood,
+                                   city: data.localidade || prev.city,
+                                   state: data.uf || prev.state
+                                 }));
                                }
                              } catch (err) {}
                            }
