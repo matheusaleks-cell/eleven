@@ -520,6 +520,25 @@ export const generatePedidoPdf = async (
     gridY += rowH;
   };
 
+  // Subtotal dos itens (mesma conta das linhas da tabela) x total fechado do pedido. Quando o
+  // pedido foi fechado com desconto (ex.: preço de lojista), mostra a dedução — antes só saía o
+  // Total, e o cliente via R$ 12.600 no item e R$ 8.500 no total sem explicação.
+  const itemsSubtotal = items.reduce((sum, item) => {
+    const qty = item.quantity || 1;
+    const unit = item.unitPrice ?? (totalValue / items.length);
+    return sum + (item.totalPrice ?? unit * qty);
+  }, 0);
+  const adjustment = Math.round((totalValue - itemsSubtotal) * 100) / 100;
+  if (Math.abs(adjustment) >= 0.01 && itemsSubtotal > 0) {
+    const pct = (Math.abs(adjustment) / itemsSubtotal) * 100;
+    const pctText = `${pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+    drawTotalRow("Subtotal", itemsSubtotal);
+    drawTotalRow(
+      adjustment < 0 ? `Desconto (${pctText})` : `Acréscimo (${pctText})`,
+      `${adjustment < 0 ? "- " : "+ "}${formatCurrency(Math.abs(adjustment))}`
+    );
+  }
+
   drawTotalRow("Total", totalValue);
   if (hasDownPayment) {
     drawTotalRow("Entrada", downPayment);
