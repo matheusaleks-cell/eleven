@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { PRODUCT_LIGHT } from "@/lib/product-select";
 import bcrypt from "bcryptjs";
 import { requireSession } from "@/lib/auth-guard";
 import { stripLargeDocuments } from "@/lib/document-transfer-shared";
@@ -70,7 +71,7 @@ export async function getInvestorDashboardData() {
               include: {
                 weapons: {
                   include: {
-                    product: true
+                    product: { select: PRODUCT_LIGHT }
                   }
                 }
               }
@@ -310,7 +311,7 @@ export async function getInvestorStatement() {
               include: {
                 weapons: {
                   include: {
-                    product: true
+                    product: { select: PRODUCT_LIGHT }
                   }
                 }
               }
@@ -478,10 +479,10 @@ export async function getInvestorProjectDetails(id: string) {
         importLots: {
           include: {
             documents: true,
-            products: true,
+            products: { select: PRODUCT_LIGHT },
             weapons: {
               include: {
-                product: true
+                product: { select: PRODUCT_LIGHT }
               }
             }
           }
@@ -626,7 +627,7 @@ export async function getCycleSales(cycleId: string) {
       where: { id: cycleId, investmentProject: { investor: { email } } },
       include: {
         investmentProject: { select: { profitSplitPct: true, cycles: true } },
-        weapons: { where: { currentStatus: "VENDIDA" }, include: { product: true, customer: true } },
+        weapons: { where: { currentStatus: "VENDIDA" }, include: { product: { select: PRODUCT_LIGHT }, customer: true } },
       },
     });
     if (lotAsCycle) {
@@ -671,7 +672,7 @@ export async function getCycleSales(cycleId: string) {
             weapons: {
               where: { currentStatus: "VENDIDA" },
               include: {
-                product: true,
+                product: { select: PRODUCT_LIGHT },
                 customer: true,
                 salesOrder: true
               }
@@ -693,7 +694,7 @@ export async function getCycleSales(cycleId: string) {
             weapons: {
               where: { currentStatus: "VENDIDA" },
               include: {
-                product: true,
+                product: { select: PRODUCT_LIGHT },
                 customer: true,
                 salesOrder: true
               }

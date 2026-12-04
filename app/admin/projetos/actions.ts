@@ -1,6 +1,8 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { PRODUCT_LIGHT } from "@/lib/product-select";
+import { stripLargeDocuments } from "@/lib/document-transfer-shared";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth-guard";
 import { syncLotLiquidation, countUnsoldWeapons } from "@/lib/lot-liquidation";
@@ -361,7 +363,7 @@ export async function getProjectById(id: string) {
           orderBy: { createdAt: "asc" },
           include: {
             documents: true,
-            products: true,
+            products: { select: PRODUCT_LIGHT },
             weapons: {
               select: {
                 id: true,
@@ -403,6 +405,8 @@ export async function getProjectById(id: string) {
 
     return {
       ...project,
+      // Documentos dos lotes sem o conteúdo (baixado em partes ao abrir/baixar).
+      importLots: project.importLots.map((l) => ({ ...l, documents: stripLargeDocuments(l.documents) })),
       product_name: project.productName,
       max_cycles: project.maxCycles,
       investorName: project.investor?.name ?? "Investidor",

@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { PRODUCT_LIGHT } from "@/lib/product-select";
 import { syncLotLiquidation } from "@/lib/lot-liquidation";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth-guard";
@@ -733,7 +734,7 @@ export async function updateSalesOrder(
     if (data.totalValue !== undefined && data.totalValue !== currentOrder.totalValue && data.status !== "CANCELADO" && currentOrder.status !== "CANCELADO") {
       const weapons = await prisma.weaponMap.findMany({
         where: { salesOrderId: id },
-        include: { product: true }
+        include: { product: { select: PRODUCT_LIGHT } }
       });
 
       if (weapons.length > 0) {

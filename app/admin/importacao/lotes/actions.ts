@@ -1,6 +1,8 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { PRODUCT_LIGHT } from "@/lib/product-select";
+import { stripLargeDocuments } from "@/lib/document-transfer-shared";
 import { syncLotLiquidation, countUnsoldWeapons } from "@/lib/lot-liquidation";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth-guard";
@@ -16,12 +18,12 @@ export async function getImportLots() {
       orderBy: { createdAt: 'desc' },
       include: {
         supplier: true,
-        products: true,
+        products: { select: PRODUCT_LIGHT },
         documents: true,
         weapons: {
           orderBy: { serialNumber: "asc" },
           include: {
-            product: true,
+            product: { select: PRODUCT_LIGHT },
             customer: true
           }
         },
@@ -47,6 +49,8 @@ export async function getImportLots() {
     // Mapear campos do banco para o que a UI espera
     return lots.map(lot => ({
       ...lot,
+      // Sem o conteúdo dos arquivos na lista (baixado em partes ao abrir/baixar).
+      documents: stripLargeDocuments(lot.documents || []),
       lotId: lot.batchCode,
       supplier: lot.supplier?.name || "Fornecedor",
       origin: lot.countryOrigin,

@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { PRODUCT_LIGHT } from "@/lib/product-select";
 import { syncLotLiquidation } from "@/lib/lot-liquidation";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth-guard";
@@ -25,7 +26,7 @@ export async function getWeaponMovements(filters?: { month?: number; year?: numb
 
     const movements = await prisma.weaponMovement.findMany({
       where: dateWhere,
-      include: { weapon: { include: { product: true } } },
+      include: { weapon: { include: { product: { select: PRODUCT_LIGHT } } } },
       orderBy: { occurredAt: "desc" },
       take: 500,
     });
@@ -67,7 +68,7 @@ export async function getWeapons() {
   try {
     const weapons = await prisma.weaponMap.findMany({
       include: {
-        product: true,
+        product: { select: PRODUCT_LIGHT },
         customer: true,
         // Dono do estoque = investidor do projeto ao qual o lote pertence (lote sem projeto é da Eleven).
         importLot: { include: { investmentProject: { select: { name: true, investor: { select: { name: true } } } } } },

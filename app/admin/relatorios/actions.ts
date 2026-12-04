@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { PRODUCT_LIGHT } from "@/lib/product-select";
 import { requireSession } from "@/lib/auth-guard";
 
 export async function getInventoryReportData() {
@@ -55,7 +56,7 @@ export async function getWeaponsMapReportData() {
   if (!session) return { success: false, data: [] };
 
   try {
-    const weapons = await prisma.weaponMap.findMany({ include: { product: true, customer: true } });
+    const weapons = await prisma.weaponMap.findMany({ include: { product: { select: PRODUCT_LIGHT }, customer: true } });
     const data = weapons.map(w => ({
       Numero_Serie: w.serialNumber || "",
       Produto: w.product?.commercialName || "Produto Não Encontrado",
@@ -105,7 +106,7 @@ export async function getInventoryConferenceData() {
 
   try {
     const weapons = await prisma.weaponMap.findMany({
-      include: { product: true, importLot: true },
+      include: { product: { select: PRODUCT_LIGHT }, importLot: true },
       orderBy: { currentStatus: "asc" },
     });
     const data = weapons.map(w => ({
@@ -208,7 +209,7 @@ export async function getMovementHistoryData() {
 
   try {
     const weapons = await prisma.weaponMap.findMany({
-      include: { product: true, customer: true },
+      include: { product: { select: PRODUCT_LIGHT }, customer: true },
       orderBy: { lastMovementDate: "desc" },
     });
     const data = weapons.map(w => ({
