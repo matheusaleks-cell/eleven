@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { PRODUCT_LIGHT } from "@/lib/product-select";
-import { stripLargeDocuments } from "@/lib/document-transfer-shared";
+import { stripLargeDocuments, DOC_META } from "@/lib/document-transfer-shared";
 import { syncLotLiquidation, countUnsoldWeapons } from "@/lib/lot-liquidation";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth-guard";
@@ -19,7 +19,7 @@ export async function getImportLots() {
       include: {
         supplier: true,
         products: { select: PRODUCT_LIGHT },
-        documents: true,
+        documents: { select: DOC_META },
         weapons: {
           orderBy: { serialNumber: "asc" },
           include: {

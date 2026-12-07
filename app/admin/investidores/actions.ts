@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { DOC_META } from "@/lib/document-transfer-shared";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
@@ -94,6 +95,7 @@ export async function getInvestorDetails(id: string) {
           },
         },
         documents: {
+          select: DOC_META,
           orderBy: { createdAt: "desc" },
         },
       },
@@ -327,6 +329,7 @@ export async function getInvestorDocuments(userId: string) {
   try {
     const documents = await prisma.document.findMany({
       where: { userId },
+      select: DOC_META,
       orderBy: { createdAt: "desc" },
     });
     return { success: true, documents };

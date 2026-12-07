@@ -16,7 +16,8 @@
     "test:ui": "playwright test --ui",
     "test:with-server": "node scripts/with_server.js --server \"npm.cmd run dev\" --port 3000 -- npx.cmd playwright test",
     "import:customers": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' prisma/import-customers.ts",
-    "db:seed": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' prisma/seed.ts"
+    "db:seed": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' prisma/seed.ts",
+    "check:payloads": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/check-payloads.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

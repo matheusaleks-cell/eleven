@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { PRODUCT_LIGHT } from "@/lib/product-select";
-import { stripLargeDocuments } from "@/lib/document-transfer-shared";
+import { stripLargeDocuments, DOC_META } from "@/lib/document-transfer-shared";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth-guard";
 import { syncLotLiquidation, countUnsoldWeapons } from "@/lib/lot-liquidation";
@@ -362,7 +362,7 @@ export async function getProjectById(id: string) {
           // Ordem de abertura = ordem dos ciclos (1º lote = Aplicação, 2º = 1ª Reaplicação...).
           orderBy: { createdAt: "asc" },
           include: {
-            documents: true,
+            documents: { select: DOC_META },
             products: { select: PRODUCT_LIGHT },
             weapons: {
               select: {

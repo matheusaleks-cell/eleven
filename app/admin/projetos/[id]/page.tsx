@@ -888,8 +888,14 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       )}
 
       {activeTab === "import" && (() => {
-        // Um lote por ciclo: o selecionado, ou o mais recente (onde costuma estar a burocracia em curso).
-        const activeLot = projectLots.find((l: any) => l.id === selectedLotId) || projectLots[projectLots.length - 1];
+        // Um lote por ciclo. Sem escolha, abre no ciclo cuja importação está em andamento (o mais
+        // antigo ainda não vendido por completo, com documentos), e não no mais recente: um ciclo
+        // novo só com proforma escondia o AWB/swift/LI do ciclo que estava chegando.
+        const importInProgress =
+          projectLots.find((l: any) => l.status !== "LIQUIDADO" && (l.documents || []).length > 0) ||
+          projectLots.find((l: any) => l.status !== "LIQUIDADO") ||
+          projectLots[projectLots.length - 1];
+        const activeLot = projectLots.find((l: any) => l.id === selectedLotId) || importInProgress;
         if (!activeLot) {
           return (
             <div className="bg-brand-surface/20 border border-brand-border p-8 rounded-xl text-center">
@@ -932,7 +938,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           <div className="space-y-6 animate-fade-in">
             {/* Seletor de ciclo (lote) */}
             {projectLots.length > 1 && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-widest text-brand-text-muted mr-1">Documentos do ciclo:</span>
                 {projectLots.map((l: any) => {
                   const active = l.id === activeLot.id;
                   return (
@@ -948,6 +955,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                     >
                       {lotCycleLabel(l.id)} · {l.batchCode}
                       {hasClosedCycle(l.id) ? " · fechado" : ""}
+                      {` · ${(l.documents || []).length} doc.`}
                     </button>
                   );
                 })}
@@ -1132,6 +1140,11 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                         <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-brand-bg border border-brand-border text-brand-text-secondary">
                           {doc.category}
                         </span>
+                        {doc.lotId && (
+                          <span className="block mt-1 text-[10px] font-bold uppercase text-brand-text-muted">
+                            {lotCycleLabel(doc.lotId)} · {projectLots.find((l: any) => l.id === doc.lotId)?.batchCode || "lote"}
+                          </span>
+                        )}
                       </td>
                       <td className="p-4 text-xs font-mono text-brand-text-muted">{new Date(doc.createdAt).toLocaleDateString('pt-BR')}</td>
                       <td className="p-4 text-right">

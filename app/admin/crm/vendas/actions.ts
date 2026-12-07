@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { DOC_META } from "@/lib/document-transfer-shared";
 import { PRODUCT_LIGHT } from "@/lib/product-select";
 import { syncLotLiquidation } from "@/lib/lot-liquidation";
 import { revalidatePath } from "next/cache";
@@ -301,6 +302,7 @@ export async function getOrderDocuments(salesOrderId: string) {
   try {
     return await prisma.document.findMany({
       where: { salesOrderId },
+      select: DOC_META,
       orderBy: { createdAt: "desc" },
     });
   } catch (error) {

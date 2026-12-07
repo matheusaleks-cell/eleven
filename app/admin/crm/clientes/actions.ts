@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { DOC_META } from "@/lib/document-transfer-shared";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { requireSession } from "@/lib/auth-guard";
@@ -36,7 +37,7 @@ export async function getCustomers(page = 1, limit = 20, search = "", searchFiel
         where,
         include: {
           salesOrders: true,
-          documents: true,
+          documents: { select: DOC_META },
         },
         orderBy: { createdAt: "desc" },
         skip,
@@ -379,7 +380,7 @@ export async function getCustomerById(id: string) {
       where: { id },
       include: {
         salesOrders: true,
-        documents: true,
+        documents: { select: DOC_META },
       },
     });
 

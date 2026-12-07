@@ -46,6 +46,7 @@ import {
 } from "@/app/admin/crm/vendas/actions";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { downloadDocument } from "@/lib/document-transfer-client";
 import { generateAnexoPPdf, generatePedidoPdf } from "@/lib/pdf-helpers";
 import { PaymentTermsSelect } from "@/components/shared/PaymentTermsSelect";
 
@@ -1031,10 +1032,17 @@ export default function VendasPage() {
                     ) : (
                       orderDocuments.map(doc => (
                         <div key={doc.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded border border-brand-border bg-brand-surface/20">
-                          <a href={doc.base64Data} download={doc.name} className="flex-1 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              downloadDocument(doc).catch((e) => toast.error(`Não foi possível baixar: ${(e as Error)?.message || "erro"}`))
+                            }
+                            className="flex-1 min-w-0 text-left"
+                            title="Baixar"
+                          >
                             <p className="text-[10px] font-bold text-white truncate">{doc.name}</p>
                             <p className="text-[9px] text-brand-text-muted uppercase">{doc.category} · {doc.size}</p>
-                          </a>
+                          </button>
                           <button onClick={() => handleDeleteOrderDocument(doc.id)} className="text-brand-text-muted hover:text-brand-danger shrink-0">
                             <Trash2 size={12} />
                           </button>

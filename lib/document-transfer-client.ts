@@ -73,7 +73,9 @@ export async function resolveDocumentDataUrl(doc: { id: string; base64Data?: str
     out += r.part;
     if (!r.part || out.length >= r.total) break;
   }
-  return out;
+  if (!out) throw new Error("documento vazio");
+  // Os "Anexo P" gerados pelo sistema foram gravados só com o base64, sem o cabeçalho data:.
+  return out.startsWith("data:") ? out : `data:application/pdf;base64,${out}`;
 }
 
 export async function downloadDocument(doc: { id: string; name: string; base64Data?: string | null }) {

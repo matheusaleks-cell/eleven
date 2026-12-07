@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { PRODUCT_LIGHT } from "@/lib/product-select";
 import bcrypt from "bcryptjs";
 import { requireSession } from "@/lib/auth-guard";
-import { stripLargeDocuments } from "@/lib/document-transfer-shared";
+import { stripLargeDocuments, DOC_META } from "@/lib/document-transfer-shared";
 import { getCycleName } from "@/lib/calculations";
 import { FinancialRates, getActiveFinancialRates, ratesFromCycleOrDefault, computeUnitFinancials } from "@/lib/financial-calc";
 
@@ -478,7 +478,7 @@ export async function getInvestorProjectDetails(id: string) {
         },
         importLots: {
           include: {
-            documents: true,
+            documents: { select: DOC_META },
             products: { select: PRODUCT_LIGHT },
             weapons: {
               include: {
@@ -487,7 +487,7 @@ export async function getInvestorProjectDetails(id: string) {
             }
           }
         },
-        documents: true
+        documents: { select: DOC_META }
       }
     });
 
@@ -809,6 +809,7 @@ export async function getMyDocuments() {
 
     const documents = await prisma.document.findMany({
       where: { userId: session.user.id },
+      select: DOC_META,
       orderBy: { createdAt: "desc" },
     });
     // Arquivos grandes não vão inteiros na lista; são baixados em partes ao abrir.

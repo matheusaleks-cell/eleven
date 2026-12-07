@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth-guard";
-import { stripLargeDocuments } from "@/lib/document-transfer-shared";
+import { stripLargeDocuments, DOC_META } from "@/lib/document-transfer-shared";
 
 // Documentos do projeto (aba "Contratos & Anexos"). Antes nenhuma destas funções conferia login:
 // qualquer um que chamasse a ação conseguia listar (com o conteúdo), enviar ou excluir documentos.
@@ -51,6 +51,7 @@ export async function getProjectDocuments(projectId: string) {
   try {
     const documents = await prisma.document.findMany({
       where: { projectId },
+      select: DOC_META,
       orderBy: { createdAt: "desc" }
     });
 

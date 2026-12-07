@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/auth-guard";
 import { revalidatePath } from "next/cache";
-import { DOC_CHUNK_CHARS } from "@/lib/document-transfer-shared";
+import { DOC_CHUNK_CHARS, DOC_DOWNLOAD_CHUNK_CHARS } from "@/lib/document-transfer-shared";
 import { CATEGORY_TO_STAGE } from "@/lib/import-stages";
 
 // Envio/download de documentos em partes. A hospedagem (Netlify) limita cada requisição/
@@ -118,9 +118,9 @@ export async function getDocumentChunk(id: string, index: number) {
     if (!isOwner) return { success: false as const, error: "Não autorizado." };
   }
 
-  const start = Math.max(0, Math.floor(index)) * DOC_CHUNK_CHARS + 1; // SQLite substr é 1-based
+  const start = Math.max(0, Math.floor(index)) * DOC_DOWNLOAD_CHUNK_CHARS + 1; // SQLite substr é 1-based
   const rows = await prisma.$queryRaw<{ part: string | null; len: number | bigint }[]>`
-    SELECT substr("base64Data", ${start}, ${DOC_CHUNK_CHARS}) AS part, LENGTH("base64Data") AS len FROM documents WHERE id = ${id}`;
+    SELECT substr("base64Data", ${start}, ${DOC_DOWNLOAD_CHUNK_CHARS}) AS part, LENGTH("base64Data") AS len FROM documents WHERE id = ${id}`;
   const row = rows[0];
   if (!row) return { success: false as const, error: "Documento não encontrado." };
   return { success: true as const, part: row.part || "", total: Number(row.len) };
