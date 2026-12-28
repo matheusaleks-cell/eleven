@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { MoneyDisplay } from "@/components/shared/MoneyDisplay";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { getInvestorProjectDetails, getCycleSales } from "../../actions";
+import { getInvestorProjectDetails, getCycleSales, getInvestorSaleDossier } from "../../actions";
+import { SaleDossier } from "@/components/sales/SaleDossier";
 import { formatMoney } from "@/lib/calculations";
 import { ArrowLeft, ChevronDown, ChevronUp, ShoppingCart, TrendingUp, Package, BarChart3, DollarSign, Ship, Globe, CheckCircle, Download, FileText, Trash2, Plus } from "lucide-react";
 import Link from "next/link";
@@ -347,6 +348,22 @@ export default function InvestorProjectDetailPage({ params }: { params: Promise<
     });
   }, []);
 
+  // Dossiê da venda (somente visualização): dados da venda + os 4 documentos.
+  const [saleDossier, setSaleDossier] = useState<any | null>(null);
+  const [loadingDossier, setLoadingDossier] = useState(false);
+  const openSaleDossier = async (orderId: string) => {
+    setLoadingDossier(true);
+    try {
+      const res = await getInvestorSaleDossier(orderId);
+      if (res.success) setSaleDossier(res.sale);
+      else toast.error(res.error || "Não foi possível abrir a venda.");
+    } catch {
+      toast.error("Não foi possível abrir a venda.");
+    } finally {
+      setLoadingDossier(false);
+    }
+  };
+
   const handleExpandCycle = async (cycleId: string) => {
     if (expandedCycle === cycleId) {
       setExpandedCycle(null);
@@ -586,12 +603,13 @@ export default function InvestorProjectDetailPage({ params }: { params: Promise<
                                    <th className="px-4 py-2 text-right uppercase">Custo Unitário (Aporte)</th>
                                    <th className="px-4 py-2 text-right uppercase font-bold text-white">Valor Venda</th>
                                    <th className="px-4 py-2 text-right uppercase text-brand-accent">Seu Retorno (Saldo)</th>
+                                   <th className="px-4 py-2 text-right uppercase">Documentos</th>
                                 </tr>
                              </thead>
                              <tbody className="divide-y divide-brand-border/30">
                                 {salesLoading ? (
                                    <tr>
-                                      <td colSpan={6} className="px-4 py-8 text-center text-brand-text-muted animate-pulse font-bold">Sincronizando dados de vendas...</td>
+                                      <td colSpan={7} className="px-4 py-8 text-center text-brand-text-muted animate-pulse font-bold">Sincronizando dados de vendas...</td>
                                    </tr>
                                 ) : cycleSales.length > 0 ? (
                                    cycleSales.map((sale) => (
@@ -605,11 +623,21 @@ export default function InvestorProjectDetailPage({ params }: { params: Promise<
                                          <td className="px-4 py-2 text-right font-mono text-brand-text-muted">{formatMoney(sale.unitCost)}</td>
                                          <td className="px-4 py-2 text-right font-mono text-white">{formatMoney(sale.saleValue)}</td>
                                          <td className="px-4 py-2 text-right font-mono font-bold text-brand-success">{formatMoney(sale.investorReturn)}</td>
+                                         <td className="px-4 py-2 text-right">
+                                            {sale.orderId && (
+                                               <button
+                                                 onClick={() => openSaleDossier(sale.orderId)}
+                                                 className="inline-flex items-center gap-1 px-2 py-1 rounded border border-brand-border text-[10px] font-bold uppercase text-brand-text-secondary hover:text-brand-accent hover:border-brand-accent"
+                                               >
+                                                 <FileText size={11} /> Dossiê
+                                               </button>
+                                            )}
+                                         </td>
                                       </tr>
                                    ))
                                 ) : (
                                    <tr>
-                                      <td colSpan={6} className="px-4 py-8 text-center text-brand-text-muted font-bold">Aguardando início das vendas deste lote.</td>
+                                      <td colSpan={7} className="px-4 py-8 text-center text-brand-text-muted font-bold">Aguardando início das vendas deste lote.</td>
                                    </tr>
                                 )}
                              </tbody>
@@ -870,6 +898,77 @@ export default function InvestorProjectDetailPage({ params }: { params: Promise<
         </div>
       )}
       </div>
+
+      {/* Dossiê da venda — somente visualização */}
+      {(saleDossier || loadingDossier) && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/80" onClick={() => setSaleDossier(null)}>
+          <div
+            className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-brand-surface border border-brand-border rounded-lg"
+            style={{ borderTop: "4px solid #F5C400" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {!saleDossier ? (
+              <p className="p-10 text-center text-sm text-brand-text-muted">Carregando venda...</p>
+            ) : (
+              <div className="p-5 space-y-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-brand-text-muted">Dossiê da venda</p>
+                    <h2 className="text-lg font-bold text-white font-mono">{saleDossier.orderNumber}</h2>
+                    <p className="text-[11px] text-brand-text-secondary">
+                      Pedido em {new Date(saleDossier.createdAt).toLocaleDateString("pt-BR")}
+                    </p>
+                  </div>
+                  <button onClick={() => setSaleDossier(null)} className="text-brand-text-muted hover:text-white text-sm font-bold uppercase">
+                    Fechar
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3 rounded border border-brand-border bg-brand-bg/40">
+                    <p className="text-[9px] font-black uppercase text-brand-text-muted">Comprador</p>
+                    <p className="text-sm font-bold text-white">{saleDossier.customerName}</p>
+                  </div>
+                  <div className="p-3 rounded border border-brand-border bg-brand-bg/40">
+                    <p className="text-[9px] font-black uppercase text-brand-text-muted">Valor das suas unidades</p>
+                    <p className="text-sm font-bold font-mono text-brand-accent">{formatMoney(saleDossier.unitsTotal)}</p>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-brand-text-muted mb-2">
+                    Unidades do seu lote nesta venda ({saleDossier.units.length})
+                  </p>
+                  <div className="rounded border border-brand-border overflow-hidden">
+                    <table className="w-full text-left text-[11px]">
+                      <thead>
+                        <tr className="bg-brand-bg/60 text-brand-text-muted font-black uppercase">
+                          <th className="px-3 py-2">Nº de série</th>
+                          <th className="px-3 py-2">Produto</th>
+                          <th className="px-3 py-2">Lote</th>
+                          <th className="px-3 py-2 text-right">Valor</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-brand-border/40">
+                        {saleDossier.units.map((u: any) => (
+                          <tr key={u.serial}>
+                            <td className="px-3 py-2 font-mono font-bold text-white">{u.serial}</td>
+                            <td className="px-3 py-2 text-brand-text-secondary">{u.product}{u.caliber ? ` · ${u.caliber}` : ""}</td>
+                            <td className="px-3 py-2 text-brand-text-muted">{u.lot}</td>
+                            <td className="px-3 py-2 text-right font-mono text-white">{formatMoney(u.saleValue)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <SaleDossier mode="investor" documents={saleDossier.documents} />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </DashboardLayout>
   );
 }

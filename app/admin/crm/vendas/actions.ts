@@ -141,6 +141,8 @@ export async function getSalesOrders() {
     const orders = await prisma.salesOrder.findMany({
       include: {
         customer: true,
+        // Só a categoria: para o indicador do dossiê ("2/4 documentos") na lista.
+        documents: { select: { category: true } },
         weapons: {
           select: {
             id: true,
@@ -1222,5 +1224,23 @@ export async function allocateMissingOrderWeapons(orderId: string) {
   } catch (error: any) {
     console.error("Erro ao reservar armas do pedido:", error);
     return { success: false, error: error.message || "Falha ao reservar as armas." };
+  }
+}
+
+// Dossiê da venda: corrige a data de um documento (ex.: data de emissão da NF), sem reenviar o arquivo.
+export async function updateSaleDocumentDate(documentId: string, docDate: string) {
+  const session = await requireSession("ADMIN");
+  if (!session) return { success: false, error: "Não autorizado." };
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(docDate)) return { success: false, error: "Data inválida." };
+  try {
+    await prisma.document.update({
+      where: { id: documentId },
+      data: { realizedDate: new Date(`${docDate}T12:00:00`) },
+    });
+    revalidatePath("/admin/vendas");
+    return { success: true };
+  } catch (error) {
+    console.error("Erro ao alterar data do documento:", error);
+    return { success: false, error: "Falha ao salvar a data." };
   }
 }

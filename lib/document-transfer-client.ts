@@ -3,6 +3,7 @@
 import {
   beginProjectDocumentUpload,
   beginLotDocumentUpload,
+  beginSaleDocumentUpload,
   appendDocumentChunk,
   finishProjectDocumentUpload,
   abortDocumentUpload,
@@ -122,5 +123,45 @@ export async function uploadLotDocumentDataUrl(lotId: string, fileName: string, 
     }
   } catch (e) {
     return { success: false, error: (e as Error)?.message || "Falha de comunicação com o servidor." };
+  }
+}
+
+// Documento do dossiê da venda (Anexo P assinado, NF, comprovante, guia de tráfego), em partes.
+export async function uploadSaleDocumentInChunks(
+  file: File,
+  opts: { salesOrderId: string; category: string; docDate: string | null; onProgress?: (pct: number) => void }
+) {
+  if (file.size > DOC_MAX_FILE_BYTES) {
+    throw new Error(`Arquivo de ${(file.size / 1024 / 1024).toFixed(1)} MB. O limite é ${DOC_MAX_FILE_BYTES / 1024 / 1024} MB.`);
+  }
+  const dataUrl = await readFileAsDataUrl(file);
+  const chunks: string[] = [];
+  for (let i = 0; i < dataUrl.length; i += DOC_CHUNK_CHARS) chunks.push(dataUrl.slice(i, i + DOC_CHUNK_CHARS));
+
+  const begin = await beginSaleDocumentUpload({
+    salesOrderId: opts.salesOrderId,
+    name: file.name,
+    category: opts.category,
+    docDate: opts.docDate,
+    size: `${(file.size / 1024).toFixed(1)} KB`,
+    totalChars: dataUrl.length,
+    firstChunk: chunks[0],
+  });
+  if (!begin.success) throw new Error(begin.error);
+  opts.onProgress?.(Math.round((1 / chunks.length) * 100));
+  try {
+    let sent = chunks[0].length;
+    for (let i = 1; i < chunks.length; i++) {
+      const r = await appendDocumentChunk(begin.id, chunks[i], sent);
+      if (!r.success) throw new Error(r.error);
+      sent += chunks[i].length;
+      opts.onProgress?.(Math.round(((i + 1) / chunks.length) * 100));
+    }
+    const done = await finishProjectDocumentUpload(begin.id, dataUrl.length);
+    if (!done.success) throw new Error(done.error);
+    return begin.id;
+  } catch (e) {
+    await abortDocumentUpload(begin.id).catch(() => {});
+    throw e instanceof Error ? e : new Error("Falha no envio.");
   }
 }

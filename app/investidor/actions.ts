@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { requireSession } from "@/lib/auth-guard";
 import { stripLargeDocuments, DOC_META } from "@/lib/document-transfer-shared";
 import { getCycleName } from "@/lib/calculations";
+import { SALE_DOC_KEYS } from "@/lib/sale-documents";
 import { FinancialRates, getActiveFinancialRates, ratesFromCycleOrDefault, computeUnitFinancials } from "@/lib/financial-calc";
 
 // Lote já apurado financeiramente = tem ciclo COMPLETED registrado para ele. O lucro dele
@@ -652,6 +653,7 @@ export async function getCycleSales(cycleId: string) {
             customerName: w.customer?.name || "Cliente Final",
             unitCost: uCost,
             investorReturn: uCost + fin.investorShare,
+            orderId: w.salesOrderId,
           };
         });
       return { success: true, sales, totalSoldValue: sales.reduce((acc, s) => acc + s.saleValue, 0) };
@@ -727,7 +729,8 @@ export async function getCycleSales(cycleId: string) {
         saleValue: sValue,
         customerName: w.customer?.name || "Cliente Final",
         unitCost: uCost,
-        investorReturn: investorReturn
+        investorReturn: investorReturn,
+        orderId: w.salesOrderId
       };
     });
 
@@ -821,3 +824,69 @@ export async function getMyDocuments() {
 }
 
 
+
+// Dossiê de uma venda para o investidor (somente leitura). Só abre se a venda tem armas do lote
+// dele; mostra apenas o nome completo do comprador (sem CPF, endereço ou telefone) e só as
+// unidades dele, com os 4 documentos da venda (Anexo P assinado, NF, comprovante, guia).
+export async function getInvestorSaleDossier(orderId: string) {
+  try {
+    const session = await requireSession("INVESTOR");
+    if (!session?.user?.email) return { success: false as const, error: "Não autorizado." };
+    const email = session.user.email;
+
+    const order = await prisma.salesOrder.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        createdAt: true,
+        customer: { select: { name: true } },
+        weapons: {
+          where: { importLot: { investmentProject: { investor: { email } } } },
+          orderBy: { serialNumber: "asc" },
+          select: {
+            serialNumber: true,
+            currentStatus: true,
+            saleValue: true,
+            saleDate: true,
+            product: { select: { commercialName: true, caliber: true } },
+            importLot: { select: { batchCode: true, investmentProject: { select: { name: true } } } },
+          },
+        },
+        documents: {
+          where: { category: { in: SALE_DOC_KEYS } },
+          orderBy: { createdAt: "desc" },
+          select: DOC_META,
+        },
+      },
+    });
+    if (!order || order.weapons.length === 0) return { success: false as const, error: "Venda não encontrada." };
+
+    return {
+      success: true as const,
+      sale: {
+        id: order.id,
+        orderNumber: order.orderNumber,
+        status: order.status,
+        createdAt: order.createdAt.toISOString(),
+        customerName: order.customer?.name || "—",
+        units: order.weapons.map((w) => ({
+          serial: w.serialNumber,
+          product: w.product?.commercialName || "Produto",
+          caliber: w.product?.caliber || "",
+          status: w.currentStatus,
+          saleValue: w.saleValue || 0,
+          saleDate: w.saleDate ? w.saleDate.toISOString() : null,
+          lot: w.importLot?.batchCode || "",
+          projectName: w.importLot?.investmentProject?.name || "",
+        })),
+        unitsTotal: order.weapons.reduce((a, w) => a + (w.saleValue || 0), 0),
+        documents: order.documents,
+      },
+    };
+  } catch (error) {
+    console.error("Erro ao buscar dossiê da venda:", error);
+    return { success: false as const, error: "Falha ao carregar a venda." };
+  }
+}

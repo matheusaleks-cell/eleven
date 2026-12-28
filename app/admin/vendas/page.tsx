@@ -43,10 +43,13 @@ import {
   getAvailableSerialsForProduct,
   updateOrderItemQuantity,
   allocateMissingOrderWeapons,
+  updateSaleDocumentDate,
 } from "@/app/admin/crm/vendas/actions";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { downloadDocument } from "@/lib/document-transfer-client";
+import { SaleDossier } from "@/components/sales/SaleDossier";
+import { SALE_DOC_KEYS, countAttachedSlots } from "@/lib/sale-documents";
 import { generateAnexoPPdf, generatePedidoPdf } from "@/lib/pdf-helpers";
 import { PaymentTermsSelect } from "@/components/shared/PaymentTermsSelect";
 
@@ -357,6 +360,7 @@ export default function VendasPage() {
 
   const handleDeleteOrderDocument = async (documentId: string) => {
     if (!editingOrder) return;
+    if (!confirm("Remover este documento da venda? Versões anteriores, se houver, continuam no histórico.")) return;
     const res = await deleteOrderDocument(documentId);
     if (res.success) {
       toast.success("Documento removido.");
@@ -582,6 +586,20 @@ export default function VendasPage() {
                           <AlertTriangle size={10} /> {missingWeapons(order)} sem arma
                         </span>
                       )}
+                      {order.status !== "CANCELADO" && (() => {
+                        const n = countAttachedSlots((order.documents || []).map((d: any) => d.category));
+                        return (
+                          <span
+                            className={cn(
+                              "ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9px] font-black uppercase",
+                              n === 4 ? "border-brand-success/40 bg-brand-success/10 text-brand-success" : "border-brand-border text-brand-text-muted"
+                            )}
+                            title="Dossiê da venda: Anexo P assinado, nota fiscal, comprovante de pagamento e guia de tráfego"
+                          >
+                            <FileText size={10} /> Docs {n}/4
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="px-6 py-4 relative group">
                       <div 
@@ -1024,13 +1042,33 @@ export default function VendasPage() {
                     <FileText size={11} className="text-brand-accent" />
                     <span className="text-[9px] font-black text-brand-accent uppercase tracking-widest">Documentos</span>
                   </div>
+                  {/* Dossiê da venda: Anexo P assinado → NF → comprovante de pagamento → guia de tráfego */}
+                  {loadingDocs ? (
+                    <p className="text-[10px] text-brand-text-muted uppercase font-bold">Carregando...</p>
+                  ) : (
+                    <SaleDossier
+                      mode="admin"
+                      salesOrderId={editingOrder.id}
+                      documents={orderDocuments.filter((d: any) => SALE_DOC_KEYS.includes(d.category))}
+                      onChanged={() => loadOrderDocuments(editingOrder.id)}
+                      onDelete={handleDeleteOrderDocument}
+                      onChangeDate={async (docId, date) => {
+                        const res = await updateSaleDocumentDate(docId, date);
+                        if (res.success) {
+                          toast.success("Data atualizada.");
+                          loadOrderDocuments(editingOrder.id);
+                        } else toast.error(res.error || "Erro ao salvar a data.");
+                      }}
+                    />
+                  )}
+
+                  {/* Outros documentos do pedido (ex.: Anexo P gerado automaticamente) */}
+                  {!loadingDocs && orderDocuments.some((d: any) => !SALE_DOC_KEYS.includes(d.category)) && (
+                    <p className="text-[9px] font-black text-brand-text-muted uppercase tracking-widest mt-4 mb-2">Outros documentos do pedido</p>
+                  )}
                   <div className="space-y-2">
-                    {loadingDocs ? (
-                      <p className="text-[10px] text-brand-text-muted uppercase font-bold">Carregando...</p>
-                    ) : orderDocuments.length === 0 ? (
-                      <p className="text-[10px] text-brand-text-muted uppercase font-bold">Nenhum documento anexado ainda.</p>
-                    ) : (
-                      orderDocuments.map(doc => (
+                    {loadingDocs ? null : (
+                      orderDocuments.filter((d: any) => !SALE_DOC_KEYS.includes(d.category)).map(doc => (
                         <div key={doc.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded border border-brand-border bg-brand-surface/20">
                           <button
                             type="button"
@@ -1049,27 +1087,6 @@ export default function VendasPage() {
                         </div>
                       ))
                     )}
-                  </div>
-                  <div className="grid grid-cols-1 gap-2 mt-3">
-                    {["Anexo P Assinado", "Nota Fiscal", "Guia de Tráfego"].map(category => (
-                      <label
-                        key={category}
-                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded border border-dashed border-brand-border text-[9px] font-black uppercase tracking-widest text-brand-text-muted hover:text-brand-accent hover:border-brand-accent cursor-pointer transition-all"
-                      >
-                        {uploadingCategory === category ? "Enviando..." : <><Plus size={11} /> Anexar {category}</>}
-                        <input
-                          type="file"
-                          accept=".pdf,image/*"
-                          className="hidden"
-                          disabled={uploadingCategory !== null}
-                          onChange={e => {
-                            const file = e.target.files?.[0];
-                            if (file) handleUploadOrderDocument(category, file);
-                            e.target.value = "";
-                          }}
-                        />
-                      </label>
-                    ))}
                   </div>
                 </div>
               </div>
