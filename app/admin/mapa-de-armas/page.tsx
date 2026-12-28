@@ -249,6 +249,55 @@ export default function WeaponsMapPage() {
     toast.success("Base de rastreabilidade exportada!");
   };
 
+  // Relatório formal em PDF: exatamente as armas filtradas na tela, uma linha por número de série,
+  // com os filtros aplicados descritos no cabeçalho.
+  const [exportingReport, setExportingReport] = useState(false);
+  const handleExportReportPDF = async () => {
+    if (filteredWeapons.length === 0) {
+      toast.error("Nenhuma arma para exportar com os filtros atuais.");
+      return;
+    }
+    const STATUS_TXT: Record<string, string> = { ESTOQUE: "Em estoque", RESERVADA: "Reservada", VENDIDA: "Vendida", IMPORTADA: "Importada (a chegar)" };
+    const fmt = (iso: string) => iso.split("-").reverse().join("/");
+    const filters: { label: string; value: string }[] = [];
+    if (filterStatus !== "Todos") filters.push({ label: "Status", value: STATUS_TXT[filterStatus] || filterStatus });
+    if (filterProject === "__none__") filters.push({ label: "Projeto", value: "Estoque Eleven (sem projeto)" });
+    else if (filterProject) filters.push({ label: "Projeto", value: filterOptions.projects.find(([id]) => id === filterProject)?.[1] || "—" });
+    if (filterLot) filters.push({ label: "Ciclo / Lote", value: cycleOptions.find(([lot]) => lot === filterLot)?.[1] || filterLot });
+    if (filterProduct) filters.push({ label: "Modelo", value: filterProduct });
+    if (filterCustomer) filters.push({ label: "Cliente", value: filterCustomer });
+    if (filterFrom || filterTo) filters.push({ label: "Entrada", value: `${filterFrom ? fmt(filterFrom) : "início"} a ${filterTo ? fmt(filterTo) : "hoje"}` });
+    if (onlyDivergence) filters.push({ label: "Divergência", value: "somente com divergência" });
+    if (search.trim()) filters.push({ label: "Busca", value: `"${search.trim()}"` });
+
+    const titleByStatus: Record<string, string> = {
+      ESTOQUE: "Relatório de Armas em Estoque",
+      RESERVADA: "Relatório de Armas Reservadas",
+      VENDIDA: "Relatório de Armas Vendidas",
+      IMPORTADA: "Relatório de Armas a Chegar",
+    };
+    const title = filterLot && filterStatus === "Todos"
+      ? "Relatório de Armas do Lote"
+      : titleByStatus[filterStatus] || "Relatório de Armas — Mapa de Armas";
+
+    setExportingReport(true);
+    try {
+      const { generateWeaponReportPdf } = await import("@/lib/weapon-report-pdf");
+      await generateWeaponReportPdf(filteredWeapons, {
+        title,
+        filters,
+        generatedBy: session.userName,
+        showValues: true,
+      });
+      toast.success(`PDF gerado com ${filteredWeapons.length} arma(s).`);
+    } catch (e) {
+      console.error(e);
+      toast.error("Não foi possível gerar o PDF.");
+    } finally {
+      setExportingReport(false);
+    }
+  };
+
   const handleDeleteWeapon = async (id: string) => {
     if (!confirm("Confirmar exclusão permanente deste registro?")) return;
     try {
@@ -560,6 +609,15 @@ export default function WeaponsMapPage() {
                  <History size={12} className="mr-1.5" /> Movimentações
                </Button>
                <Button variant="secondary" size="sm" className="text-[10px] font-bold uppercase h-8 px-4" onClick={handleExportCSV}>Exportar CSV</Button>
+               <Button
+                 size="sm"
+                 className="text-[10px] font-bold uppercase h-8 px-4"
+                 onClick={handleExportReportPDF}
+                 disabled={exportingReport || filteredWeapons.length === 0}
+                 title="Relatório em PDF das armas filtradas, com os números de série"
+               >
+                 {exportingReport ? "Gerando..." : `Exportar PDF (${filteredWeapons.length})`}
+               </Button>
             </div>
           </div>
         </Card>

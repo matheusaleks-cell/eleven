@@ -69,7 +69,9 @@ export async function getWeapons() {
     const weapons = await prisma.weaponMap.findMany({
       include: {
         product: { select: PRODUCT_LIGHT },
-        customer: true,
+        customer: { select: { name: true } },
+        // Pedido da movimentação (reserva/venda), para o relatório em PDF.
+        salesOrder: { select: { orderNumber: true } },
         // Dono do estoque = investidor do projeto ao qual o lote pertence (lote sem projeto é da Eleven).
         importLot: { include: { investmentProject: { select: { name: true, investor: { select: { name: true } } } } } },
       },
@@ -116,6 +118,8 @@ export async function getWeapons() {
       diDate: w.diDate ? w.diDate.toLocaleDateString("pt-BR") : null,
       customsClearanceDate: w.customsClearanceDate ? w.customsClearanceDate.toLocaleDateString("pt-BR") : null,
       saleDate: w.saleDate ? w.saleDate.toLocaleDateString("pt-BR") : null,
+      saleValue: w.saleValue ?? null,
+      orderNumber: w.salesOrder?.orderNumber || null,
       hasDivergence: w.hasDivergence,
       observations: w.observations,
       caliber: w.product.caliber,
