@@ -91,6 +91,8 @@ export async function getInvestorDashboardData() {
     
     // Gráfico e vendas
     let chartData: any[] = [];
+    const projectSeries: { name: string; capital: number; growth: number; date: Date }[][] = [];
+    const chartNow = new Date();
     const allSoldWeapons: any[] = [];
 
     const formattedProjects = investor.investedProjects.map(project => {
@@ -236,7 +238,8 @@ export async function getInvestorDashboardData() {
         date: project.startDate || project.createdAt
       });
 
-      chartData = projectChartPoints;
+      // Ponto final "Hoje" = patrimônio atual do projeto (inclui o lucro das vendas em andamento).
+      projectSeries.push([...projectChartPoints, { name: "Hoje", capital: parseFloat(projectCurrent.toFixed(2)), growth: 0, date: chartNow }]);
 
       const yieldPercentage = projectInvested > 0 ? (projectYield / projectInvested) * 100 : 0;
 
@@ -261,11 +264,29 @@ export async function getInvestorDashboardData() {
       };
     });
 
-    // Ordenar cronologicamente e remover duplicatas de mesmo label
-    chartData.sort((a, b) => a.date.getTime() - b.date.getTime());
-    const uniqueChartData = chartData.filter((item, idx, arr) => 
-      idx === 0 || item.name !== arr[idx - 1].name
-    );
+    // Evolução do capital SOMANDO todos os projetos. Antes cada projeto sobrescrevia o anterior e
+    // o gráfico mostrava só o último (AP Trade via só o aporte do Projeto 2). Em cada data, soma o
+    // último valor conhecido de cada projeto.
+    const dates = [...new Set(projectSeries.flat().map((p) => new Date(p.date).getTime()))].sort((a, b) => a - b);
+    const multi = projectSeries.length > 1;
+    chartData = dates.map((t) => {
+      let capital = 0;
+      let growth = 0;
+      const names: string[] = [];
+      for (const series of projectSeries) {
+        const upTo = series.filter((p) => new Date(p.date).getTime() <= t);
+        if (upTo.length) capital += upTo[upTo.length - 1].capital;
+        for (const p of series) if (new Date(p.date).getTime() === t) { names.push(p.name); growth += p.growth || 0; }
+      }
+      const isNow = t === chartNow.getTime();
+      const label = isNow
+        ? "Hoje"
+        : multi
+          ? new Date(t).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" })
+          : names[0];
+      return { name: label, capital: parseFloat(capital.toFixed(2)), growth: parseFloat(growth.toFixed(2)), date: new Date(t) };
+    });
+    const uniqueChartData = chartData;
 
     // Ordenar vendas recentes de armas
     allSoldWeapons.sort((a, b) => {
